@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Курсы и Калькулятор</title>
+    <style>
+        :root { --bg: #121212; --card: #1e1e1e; --accent: #9d4edd; --text: #fff; --green: #06d6a0; }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; box-sizing: border-box; min-height: 100vh; }
+        h1 { color: #b388ff; text-align: center; font-size: 24px; margin-bottom: 20px; line-height: 1.4; }
+        
+        .calc-card { background: var(--card); border: 2px solid var(--accent); border-radius: 15px; padding: 20px; width: 100%; max-width: 400px; box-sizing: border-box; margin-bottom: 20px; text-align: center; box-shadow: 0 0 15px rgba(157, 78, 221, 0.3); }
+        .calc-card h2 { font-size: 16px; color: #ccc; font-weight: normal; margin-top: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        
+        input { width: 100%; background: #2a2a2a; border: 1px solid #444; color: white; padding: 15px; border-radius: 10px; font-size: 16px; box-sizing: border-box; margin-bottom: 15px; outline: none; text-align: center; }
+        input:focus { border-color: var(--green); }
+        
+        button { width: 100%; background: var(--green); color: #000; border: none; padding: 15px; border-radius: 10px; font-size: 18px; font-weight: bold; cursor: pointer; }
+        button:active { transform: scale(0.98); }
+        
+        .hint { font-size: 12px; color: #888; margin-top: 15px; }
+        #calc-result { font-size: 20px; font-weight: bold; color: var(--green); margin-top: 15px; min-height: 24px; }
+
+        .currency-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 400px; }
+        .currency-item { background: var(--card); padding: 15px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .curr-left { display: flex; align-items: center; gap: 10px; font-size: 16px; color: #ccc; }
+        .curr-right { font-size: 20px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>💱 Курсы и<br>Калькулятор</h1>
+
+    <div class="calc-card">
+        <h2>🧮 Умный калькулятор</h2>
+        <input type="text" id="calc-input" placeholder="Например: 1000 рублей в юани">
+        <button onclick="calculate()">Посчитать</button>
+        <div id="calc-result"></div>
+        <div class="hint">Доступно: рубли, доллары, евро, дирхамы, юани, тенге, шекели, биткоины</div>
+    </div>
+
+    <div class="currency-list" id="list"></div>
+
+    <script>
+        const rates = {
+            'RUB': 1.00, 'USD': 82.64, 'EUR': 89.81, 'AED': 22.50,
+            'CNY': 11.50, 'KZT': 0.18, 'ILS': 22.80, 'BTC': 3500000.00
+        };
+        const names = {
+            'RUB': '🇷🇺 Рубль', 'USD': '🇺🇸 Доллар', 'EUR': '🇪🇺 Евро', 
+            'AED': '🇦🇪 Дирхам', 'CNY': '🇨🇳 Юань', 'KZT': '🇰🇿 Тенге', 
+            'ILS': '🇮🇱 Шекель', 'BTC': '₿ Биткоин'
+        };
+
+        const listEl = document.getElementById('list');
+        for (let key in rates) {
+            if (key === 'RUB') continue;
+            listEl.innerHTML += `
+                <div class="currency-item">
+                    <div class="curr-left">${names[key]}</div>
+                    <div class="curr-right">${rates[key].toFixed(2)} ₽</div>
+                </div>
+            `;
+        }
+
+        function calculate() {
+            let input = document.getElementById('calc-input').value.toLowerCase().replace(',', '.');
+            let resultDiv = document.getElementById('calc-result');
+            resultDiv.innerText = "...";
+            if(!input.trim()) { resultDiv.innerText = "Введи запрос"; return; }
+
+            let amountMatch = input.match(/[\d.]+/);
+            if(!amountMatch) { resultDiv.innerText = "Не найдено число"; return; }
+            let amount = parseFloat(amountMatch[0]);
+
+            const dict = {
+                'rub': ['руб', 'рубл', 'rub'], 'usd': ['доллар', 'бакс', 'usd', 'dollar'],
+                'eur': ['евро', 'eur', 'euro'], 'aed': ['дирхам', 'aed', 'dirham'],
+                'cny': ['юан', 'cny', 'yuan'], 'kzt': ['тенге', 'kzt', 'tenge'],
+                'ils': ['шекел', 'ils', 'shekel'], 'btc': ['битк', 'btc', 'bitcoin']
+            };
+
+            function findCurrency(str) {
+                for (let code in dict) {
+                    for (let word of dict[code]) {
+                        if (str.includes(word)) return code;
+                    }
+                }
+                return null;
+            }
+
+            let parts = input.split(/\s+(?:в|to|in)\s+/);
+            let fromCur = 'RUB'; let toCur = 'USD';
+            if (parts.length === 2) {
+                fromCur = findCurrency(parts[0]) || 'RUB';
+                toCur = findCurrency(parts[1]) || 'USD';
+            } else {
+                let found = [];
+                for (let code in dict) {
+                    for (let word of dict[code]) {
+                        if (input.includes(word)) { found.push({code, index: input.indexOf(word)}); break; }
+                    }
+                }
+                found.sort((a,b) => a.index - b.index);
+                if (found.length >= 2) { fromCur = found[0].code; toCur = found[1].code; } 
+                else if (found.length === 1) { fromCur = found[0].code; toCur = 'RUB'; }
+            }
+
+            if (fromCur === toCur) {
+                resultDiv.innerText = `${amount} ${fromCur} = ${amount.toFixed(2)} ${toCur}`;
+                return;
+            }
+
+            let inRub = amount * rates[fromCur];
+            let finalAmount = inRub / rates[toCur];
+            let formatted = finalAmount.toLocaleString('ru-RU', { maximumFractionDigits: (toCur === 'BTC' ? 6 : 2) });
+            resultDiv.innerText = `${amount} ${fromCur} = ${formatted} ${toCur}`;
+        }
+    </script>
+</body>
+</html>
